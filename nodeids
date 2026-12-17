@@ -1,0 +1,20 @@
+[
+  "tests/test_pipeline.py::test_FT01_analyze_returns_spec_with_sources",
+  "tests/test_pipeline.py::test_FT02_write_endpoint_rejected",
+  "tests/test_pipeline.py::test_FT03_generate_needs_spec_approval",
+  "tests/test_pipeline.py::test_FT04_static_checks_pass_on_generated_code",
+  "tests/test_pipeline.py::test_FT05_mock_tests_pass",
+  "tests/test_pipeline.py::test_FT06_defect_detected_with_suggested_fix",
+  "tests/test_pipeline.py::test_FT07_sandbox_run_output_masked",
+  "tests/test_pipeline.py::test_FT08_approval_blocked_until_gates_pass",
+  "tests/test_pipeline.py::test_FT09_full_flow_deploy_and_rollback",
+  "tests/test_pipeline.py::test_FT10_defect_version_cannot_be_approved",
+  "tests/test_pipeline.py::test_REG01_generated_files_stable",
+  "tests/test_pipeline.py::test_REG02_mock_pagination_token_bound_to_query",
+  "tests/test_pipeline.py::test_SEC01_private_url_blocked",
+  "tests/test_pipeline.py::test_SEC02_static_scan_flags_malicious_code",
+  "tests/test_pipeline.py::test_SEC03_sandbox_blocks_egress_and_processes",
+  "tests/test_pipeline.py::test_SEC04_sandbox_timeout_kills_runaway",
+  "tests/test_pipeline.py::test_SEC05_env_is_scrubbed_in_sandbox",
+  "tests/test_pipeline.py::test_SEC06_token_never_returned_or_stored"
+]

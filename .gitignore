@@ -1,3 +1,2 @@
-__pycache__/
-.env
-*.pyc
+# Created by pytest automatically.
+*
