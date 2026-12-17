@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudEagle Integration Builder (prototype)</title>
+<style>
+:root{--bg:#F5F7FB;--card:#fff;--ink:#0F172A;--mut:#5B6475;--line:#E2E6EE;--pri:#2347E5;--ok:#16A34A;--warn:#B45309;--bad:#DC2626;--soft:#EAEFFD}
+@media(prefers-color-scheme:dark){:root{--bg:#0B1020;--card:#131A2E;--ink:#E8ECF6;--mut:#9AA5BC;--line:#25304D;--pri:#7C97FF;--ok:#4ADE80;--warn:#FBBF24;--bad:#F87171;--soft:#1B2547}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+nav{background:var(--card);border-right:1px solid var(--line);padding:16px 10px}nav h1{font-size:15px;margin:4px 8px 14px}
+nav div{display:flex;gap:8px;padding:7px 8px;border-radius:6px;color:var(--mut)}nav div i{font-style:normal;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);font-size:11px;display:grid;place-items:center;flex:none}
+nav div.on{background:var(--soft);color:var(--ink);font-weight:600}nav div.on i{background:var(--pri);color:var(--card);border-color:var(--pri)}nav div.done i{background:var(--ok);color:#fff;border-color:var(--ok)}
+main{padding:20px 28px 40px;max-width:980px}
+.banner{background:var(--soft);border-left:3px solid var(--pri);padding:8px 12px;border-radius:0 6px 6px 0;margin-bottom:16px;font-size:12.5px}
+h2{font-size:21px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}.card h3{margin:0 0 8px;font-size:14px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}th{color:var(--mut);font-weight:500}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut)}
+button{background:var(--pri);color:var(--card);border:0;border-radius:6px;padding:8px 14px;font:inherit;font-weight:500;cursor:pointer}button.sec{background:none;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.45;cursor:not-allowed}
+input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;max-height:340px;margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}.tabs button{padding:4px 10px;font-size:12px}
+.err{border-color:var(--bad)}.tag{font-size:11px;border:1px solid currentColor;border-radius:9px;padding:0 7px}
+@media(max-width:760px){.app{grid-template-columns:1fr}nav{display:none}}
+</style></head><body><div class="app"><nav id="nav"><h1>Integration Builder</h1></nav><main>
+<div class="banner" id="banner"></div><div id="view"></div></main></div>
+<script>
+const STEPS=["Docs URL","Spec review","Generate","Code review","Tests","Sandbox run","Approve & deploy","Monitor & logs"];
+let step=0,it=null,defect=false,tab="",msg="";
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const api=async(p,b)=>{const r=await fetch("/api"+p,b===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw new Error(j.detail||r.statusText);return j};
+const ver=()=>it&&it.versions[it.versions.length-1];
+const go=n=>{step=n;msg="";render()};
+const run=async(f)=>{try{msg="";await f()}catch(e){msg=e.message}render()};
+function nav(){$("#nav").innerHTML="<h1>Integration Builder</h1>"+STEPS.map((s,i)=>`<div class="${i==step?"on":i<step?"done":""}"><i>${i<step?"&#10003;":i+1}</i>${s}</div>`).join("")}
+const next=(n,label,dis)=>`<div class="row"><button ${dis?"disabled":""} onclick="go(${n})">${label}</button></div>`;
+const errbox=()=>msg?`<div class="card err"><b class="bad">Could not continue.</b> ${esc(msg)}</div>`:"";
+function render(){nav();const V=$("#view");V.innerHTML=VIEWS[step]();}
+const VIEWS=[
+()=>`<h2>Add the API documentation</h2><p class="sub">Paste the developer docs link. Only public https pages are fetched.</p>
+<div class="card"><label>Integration name</label><input id="nm" value="Calendly"><label>Documentation URL</label><input id="du" value="https://developer.calendly.com/api-docs/4b402d5ab3edd-calendly-developer">
+<div class="row"><button onclick="run(async()=>{it=await api('/integrations',{name:$('#nm').value,docs_url:$('#du').value});step=1})">Analyze documentation</button></div></div>${errbox()}`,
+()=>{if(!it)return"<p>Start at step 1.</p>";const s=it.spec,f=it.fetch;return`<h2>Documentation analysis</h2><p class="sub">${esc(it.analysis_source)}</p>
+<div class="card"><b>Docs fetch:</b> ${f.ok?`<span class="ok">fetched</span> (${f.bytes} bytes, status ${f.status}) ${esc(f.title)}`:`<span class="warn">not fetched here</span> <span class="mut">${esc(f.error)}</span>`}</div>
+<div class="card"><h3>Authentication</h3>${s.auth.map(a=>esc(a.type)+" ("+esc(a.scheme)+")").join(" &bull; ")}<br><span class="mut">Pagination: ${esc(s.pagination.style)}, ${esc(s.pagination.note||"")}</span><br><span class="mut">Rate limit: ${esc(s.rate_limit.free||s.rate_limit.note||"")} ${s.rate_limit.paid?"(free) / "+esc(s.rate_limit.paid)+" (paid)":""}; HTTP 429</span></div>
+<div class="card"><h3>Choose what to collect (read-only)</h3><table><tr><th></th><th>Endpoint</th><th>Purpose</th><th>Confidence</th><th>Source</th></tr>${s.endpoints.map(e=>{const w=e.method!="GET";return`<tr><td><input type="checkbox" class="ep" value="${e.id}" style="width:auto" ${w?"disabled":["me","members","events"].includes(e.id)?"checked":""}></td><td><code>${e.method} ${esc(e.path)}</code> ${w?'<span class="tag bad">locked: write</span>':""}${e.plan&&e.plan!="all"?`<br><span class="mut">${esc(e.plan)}</span>`:""}</td><td>${esc(e.purpose)}</td><td class="${e.confidence=="high"?"ok":"warn"}">${esc(e.confidence)}</td><td><a href="${esc(e.source)}" target="_blank" rel="noopener">docs</a></td></tr>`}).join("")}</table></div>
+<div class="row"><button onclick="run(async()=>{it=await api('/integrations/'+it.id+'/select',{endpoints:[...document.querySelectorAll('.ep:checked')].map(x=>x.value)});step=2})">Approve spec</button></div>${errbox()}`},
+()=>`<h2>Generate integration code</h2><p class="sub">Spec-driven generator (no AI call in this step of the prototype). Code is not run yet.</p>
+<div class="card"><label><input type="checkbox" style="width:auto" ${defect?"checked":""} onchange="defect=this.checked"> Demo: generate with a known pagination defect, to show the error and suggested-fix loop</label>
+<div class="row"><button onclick="run(async()=>{await api('/integrations/'+it.id+'/generate',{inject_defect:defect});it=await api('/integrations/'+it.id);tab='';step=3})">Generate code</button></div></div>${errbox()}`,
+()=>{const v=ver();if(!v)return"<p>Generate first.</p>";const names=Object.keys(v.files);tab=tab||names[0];return`<h2>Code review (version ${v.n})</h2><p class="sub">Static checks run before anything executes.</p>
+<div class="card"><table><tr><th>Check</th><th>Result</th><th>Detail</th></tr>${v.static.map(c=>`<tr><td>${c.check}</td><td class="${c.passed?"ok":"bad"}">${c.passed?"Passed":"Failed"}</td><td>${esc(c.detail)}</td></tr>`).join("")}</table></div>
+<div class="card"><div class="tabs row" style="margin:0 0 8px">${names.map(n=>`<button class="${n==tab?"":"sec"}" onclick="tab='${n}';render()">${n}</button>`).join("")}</div><pre>${esc(v.files[tab])}</pre></div>${next(4,"Run tests in sandbox",!v.static.every(c=>c.passed))}`},
+()=>{const v=ver();const t=v&&v.tests;return`<h2>Testing and validation</h2><p class="sub">Tests run in the sandbox against a <b>mock</b> API derived from the verified spec.</p>
+<div class="row" style="margin:0 0 12px"><button onclick="run(async()=>{await api('/integrations/'+it.id+'/test',{});it=await api('/integrations/'+it.id)})">${t?"Re-run tests":"Run tests"}</button></div>
+${t?`<div class="card"><table><tr><th>Test</th><th>Result</th></tr>${t.rows.map(r=>`<tr><td>${r.name.replace(/^test_\d+_/,"").replace(/_/g," ")}</td><td class="${r.passed?"ok":"bad"}">${r.passed?"Pass":"Fail"}</td></tr>`).join("")}</table></div>
+${t.rows.filter(r=>!r.passed).map(r=>`<div class="card err"><h3 class="bad">${r.name.replace(/^test_\d+_/,"").replace(/_/g," ")} failed</h3><code>${esc(r.error)}</code><p><b>Suggested fix:</b> ${esc(r.suggested_fix)}</p><div class="row"><button onclick="defect=false;run(async()=>{await api('/integrations/'+it.id+'/generate',{inject_defect:false});it=await api('/integrations/'+it.id);await api('/integrations/'+it.id+'/test',{});it=await api('/integrations/'+it.id)})">Apply fix (regenerate) and retest</button></div></div>`).join("")}`:""}
+${errbox()}${next(5,"Continue to sandbox run",!(t&&t.all_passed))}`},
+()=>{const v=ver(),s=v&&v.sandbox;return`<h2>Sandbox run</h2><p class="sub">Isolation in this prototype: scrubbed environment, host allowlist, CPU/memory/time limits, request budget. Production uses a container or microVM.</p>
+<div class="row" style="margin:0 0 12px"><button onclick="run(async()=>{await api('/integrations/'+it.id+'/sandbox-run',{});it=await api('/integrations/'+it.id)})">Run collection in sandbox (mock API)</button></div>
+${s?`<div class="card"><b class="${s.ok?"ok":"bad"}">${s.ok?"Run succeeded":"Run failed"}</b> <span class="tag mut">${esc(s.environment)}</span><pre>${esc(s.log)}${esc(s.error)}</pre><p><b>Masked result:</b> <code>${esc(s.result)}</code></p></div>`:""}
+<div class="card"><h3>Optional: live read-only check against the real Calendly API</h3><p class="mut">Uses your own token, sent only to the sandbox for this one run. Never stored or logged. Needs internet access from the server running this app.</p><input id="tk" type="password" placeholder="Calendly personal access token"><div class="row"><button class="sec" onclick="run(async()=>{const r=await api('/integrations/'+it.id+'/live-smoke',{token:$('#tk').value});$('#tk')&&0;window.live=r})">Run live smoke test</button></div>${window.live?`<pre>${esc(window.live.ok?window.live.result:window.live.log)}</pre><span class="tag">${esc(window.live.environment)}</span>`:""}</div>
+${errbox()}${next(6,"Request approval",!(s&&s.ok))}`},
+()=>{const v=ver();return`<h2>Approve and deploy</h2><p class="sub">Production deployment is <b>simulated</b> in this prototype.</p>
+<div class="card"><h3>Change summary</h3>Reads members and scheduled events from Calendly. GET requests only; nothing is changed in Calendly.<br>Selected: ${it.selected.join(", ")} &bull; Static checks: ${v.static.every(c=>c.passed)?"passed":"failed"} &bull; Tests: ${v.tests?v.tests.rows.filter(r=>r.passed).length+"/"+v.tests.rows.length:"not run"} &bull; Sandbox: ${v.sandbox&&v.sandbox.ok?"ok":"not run"}<label>Approver name</label><input id="ap" value="Priya">
+<div class="row"><button onclick="run(async()=>{it=await api('/integrations/'+it.id+'/approve',{approver:$('#ap').value});step=7})">Approve and deploy (simulated)</button></div></div>${errbox()}`},
+()=>{const d=it.deploy;return`<h2>Monitor and logs</h2><p class="sub">Status: <b>${esc(it.status)}</b>. Run history below is simulated.</p>
+${d?`<div class="card"><h3>Staged rollout of v${d.version} (simulated)</h3><table>${d.stages.map(s=>`<tr><td>${esc(s.stage)}</td><td class="ok">${esc(s.result)}</td></tr>`).join("")}</table></div>`:""}
+<div class="card"><h3>Audit log</h3><table>${it.audit.map(a=>`<tr><td class="mut">${a.t}</td><td>${esc(a.event)}</td></tr>`).join("")}</table></div>
+<div class="row"><button class="sec" onclick="run(async()=>{it=await api('/integrations/'+it.id+'/rollback',{})})">Roll back</button><button onclick="it=null;step=0;render()">New integration</button></div>${errbox()}`}];
+fetch("/api/info").then(r=>r.json()).then(i=>{$("#banner").innerHTML="<b>Prototype, "+i.mode+" mode.</b> "+i.notes.join(" &bull; ")+". AI analysis for non-Calendly docs: "+(i.llm_configured?"enabled":"off (no API key)")+".";});
+render();
+</script></body></html>
